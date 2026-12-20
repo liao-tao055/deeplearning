@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>手写数字识别 · MyLeNet 交互可视化</title>
+  <script src="weights_data.js"></script>
+  <style>
+    :root {
+      --bg-page: #f5f8fd;
+      --bg-card: rgba(255, 255, 255, 0.94);
+      --bg-subtle: #f2f6fc;
+      --border-hair: rgba(15, 23, 42, 0.08);
+      --blue: #2563eb;
+      --blue-mid: #3b82f6;
+      --blue-pale: #eff6ff;
+      --teal: #0d9488;
+      --orange: #ea580c;
+      --orange-bright: #f97316;
+      --orange-pale: #fff7ed;
+      --emerald: #10b981;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --text-light: #94a3b8;
+      --shadow-soft: 0 12px 34px rgba(15, 23, 42, 0.055), 0 1px 3px rgba(15, 23, 42, 0.03);
+      --font-sans: 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif;
+      --font-num: 'SF Pro Display', 'JetBrains Mono', 'Segoe UI', sans-serif;
+      --radius-xl: 18px;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      overflow: hidden;
+      background-image:
+        radial-gradient(ellipse 46% 42% at 8% 10%, rgba(59, 130, 246, 0.085), transparent),
+        radial-gradient(ellipse 44% 46% at 92% 90%, rgba(249, 115, 22, 0.08), transparent),
+        radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
+    }
+
+    @media (max-width: 960px), (max-height: 580px) {
+      body { overflow: auto; }
+      .app-shell { height: auto !important; min-height: 100vh; }
+    }
+
+    /* ===== Single-Screen 100vh Container ===== */
+    .app-shell {
+      height: 100vh;
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 12px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ===== Slim Top Header ===== */
+    header.topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(140deg, #2563eb 0%, #3b82f6 55%, #60a5fa 100%);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-num);
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+    }
+
+    .brand h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      line-height: 1.2;
+    }
+
+    .brand p {
+      font-size: 11.5px;
+      color: var(--text-sub);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-sub);
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border-hair);
+      padding: 6px 13px;
+      border-radius: 999px;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    .status-dot.offline {
+      background: var(--orange-bright);
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
+    }
+
+    /* ===== Main 3-Column Single-Row Layout (Left Pad | Center 3D Net | Right Compact Result) ===== */
+    .workspace-row {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr) 238px;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 960px) {
+      .workspace-row { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-hair);
+      border-radius: var(--radius-xl);
+      padding: 14px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .card-hint {
+      font-size: 11px;
+      color: var(--text-light);
+    }
+
+    /* ===== Left Card: Compact HD 28x28 Drawing Pad ===== */
+    .pad-shell {
+      position: relative;
+      width: 212px;
+      height: 212px;
+      margin: 0 auto 10px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #0f172a;
+      border: 2px solid rgba(15, 23, 42, 0.12);
+      box-shadow:
+        inset 0 2px 10px rgba(0, 0, 0, 0.45),
+        0 8px 20px rgba(15, 23, 42, 0.1);
+      cursor: crosshair;
+      touch-action: none;
+      flex-shrink: 0;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .pad-shell:hover {
+      border-color: rgba(37, 99, 235, 0.55);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45), 0 10px 24px rgba(37, 99, 235, 0.16);
+    }
+
+    #drawCanvas {
+      width: 212px;
+      height: 212px;
+      display: block;
+    }
+
+    .pad-placeholder {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      color: rgba(226, 232, 240, 0.52);
+      font-size: 12px;
+      text-align: center;
+      line-height: 1.7;
+      transition: opacity 0.2s ease;
+    }
+
+    .pad-placeholder.hidden { opacity: 0; }
+
+    .action-bar {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    button.btn {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 8px;
+      border-radius: 9px;
+      border: 1px solid var(--border-hair);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    button.btn:hover { background: #e8eef8; transform: translateY(-1px); }
+
+    button.btn-primary {
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 5px 14px rgba(37, 99, 235, 0.25);
+    }
+
+    button.btn-primary:hover { background: linear-gradient(135deg, #1d4ed8, #2563eb); }
+
+    .toggles-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      margin-bottom: 10px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .toggle-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    input[type="checkbox"] { accent-color: var(--blue); width: 13px; height: 13px; cursor: pointer; }
+    input[type="range"] { accent-color: var(--blue); width: 112px; cursor: pointer; }
+
+    .samples-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+
+    .samples-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .sample-chip {
+      font-family: var(--font-num);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 0;
+      border-radius: 8px;
+      border: 1px solid var(--border-hair);
+      background: #fff;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .sample-chip:hover {
+      border-color: var(--blue-mid);
+      background: var(--blue-pale);
+      color: var(--blue);
+      transform: translateY(-1px);
+    }
+
+    /* ===== Center Card: 3D Conv Layers + Full Straight-Line FC Mesh ===== */
+    .network-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background: linear-gradient(155deg, #fbfdff 0%, #f1f6fe 50%, #fffaf4 100%);
+      border: 1px solid rgba(37, 99, 235, 0.1);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      align-items: stretch;
+    }
+
+    .network-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1.15fr 0.88fr 1.05fr 0.84fr 0.84fr 0.78fr 0.72fr;
+      align-items: stretch;
+      padding: 12px 10px 10px;
+    }
+
+    #linesCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .stage-col {
+      position: relative;
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100%;
+      min-width: 0;
+    }
+
+    .layer-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border-hair);
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.04);
+      white-space: nowrap;
+    }
+
+    .layer-pill.conv { color: #1d4ed8; border-color: rgba(37, 99, 235, 0.2); }
+    .layer-pill.pool { color: #0f766e; border-color: rgba(13, 148, 136, 0.22); }
+    .layer-pill.fc   { color: #c2410c; border-color: rgba(234, 88, 12, 0.22); }
+
+    .layer-note {
+      font-size: 10.5px;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    .col-body {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .stack-3d { position: relative; }
+
+    .slice-3d {
+      position: absolute;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.96);
+      padding: 2px;
+      border: 1.4px solid rgba(59, 130, 246, 0.3);
+      box-shadow: -3px 6px 12px rgba(15, 23, 42, 0.09);
+      transform: perspective(560px) rotateY(-25deg) skewY(5deg);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+    }
+
+    .slice-3d.pool-slice { border-color: rgba(13, 148, 136, 0.32); }
+
+    .slice-3d canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 4px;
+      image-rendering: pixelated;
+      background: #f1f6fe;
+    }
+
+    .slice-3d:hover {
+      transform: perspective(560px) rotateY(-5deg) skewY(1deg) translateY(-8px) scale(1.22);
+      border-color: var(--orange-bright);
+      box-shadow: 0 12px 24px rgba(234, 88, 12, 0.24), 0 0 0 2px rgba(249, 115, 22, 0.18);
+      z-index: 99 !important;
+    }
+
+    /* Circular Fully-Connected Neuron Columns */
+    .fc-nodes-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 86%;
+      max-height: 360px;
+      padding: 2px 0;
+    }
+
+    .fc-nodes-col.mid { height: 74%; max-height: 300px; }
+    .fc-nodes-col.out { height: 84%; max-height: 340px; }
+
+    .neuron-node {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff;
+      border: 1.8px solid #cbd5e1;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.07);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+      display: grid;
+      place-items: center;
+    }
+
+    .neuron-node.out-node {
+      width: 21px;
+      height: 21px;
+      font-family: var(--font-num);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .neuron-node.out-node.winner-node {
+      background: linear-gradient(135deg, #fb923c, #ea580c);
+      border-color: #c2410c;
+      color: #fff;
+      transform: scale(1.16);
+      box-shadow: 0 0 0 3.5px rgba(249, 115, 22, 0.22), 0 4px 10px rgba(234, 88, 12, 0.34);
+    }
+
+    /* Floating Hover Magnifier Popover */
+    .hover-popover {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(37, 99, 235, 0.2);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .hover-popover.visible { opacity: 1; transform: translateY(0); }
+
+    .hover-popover canvas {
+      width: 52px;
+      height: 52px;
+      border-radius: 7px;
+      border: 1px solid rgba(37, 99, 235, 0.24);
+      image-rendering: pixelated;
+      background: #f1f6fe;
+    }
+
+    .hover-popover-text strong {
+      display: block;
+      font-size: 12px;
+      color: var(--text-main);
+      margin-bottom: 2px;
+    }
+
+    .hover-popover-text span {
+      font-size: 10.5px;
+      color: var(--text-sub);
+    }
+
+    /* ===== Right Card: Compact Jewel-Like Verdict + 0~9 Probability Bars ===== */
+    .verdict-compact {
+      border-radius: var(--radius-lg);
+      padding: 12px 10px 11px;
+      text-align: center;
+      background: linear-gradient(155deg, #fff8f1 0%, #ffffff 55%, #f0f6ff 100%);
+      border: 1.5px solid rgba(249, 115, 22, 0.28);
+      box-shadow: 0 6px 18px rgba(234, 88, 12, 0.06);
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .verdict-kicker {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .verdict-digit {
+      font-family: var(--font-num);
+      font-size: 46px;
+      font-weight: 800;
+      line-height: 1.05;
+      margin: 2px 0 3px;
+      background: linear-gradient(135deg, #ea580c 12%, #2563eb 92%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .verdict-sentence {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .verdict-sentence strong {
+      font-family: var(--font-num);
+      font-size: 16px;
+      color: var(--orange);
+      margin: 0 2px;
+    }
+
+    .verdict-conf {
+      display: inline-block;
+      margin-top: 5px;
+      font-family: var(--font-num);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--blue);
+      background: var(--blue-pale);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    .prob-list {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 3px;
+    }
+
+    .prob-row {
+      display: grid;
+      grid-template-columns: 18px 1fr 44px;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 6px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      transition: all 0.18s ease;
+    }
+
+    .prob-row.winner {
+      background: var(--orange-pale);
+      border-color: rgba(249, 115, 22, 0.36);
+      box-shadow: 0 3px 8px rgba(234, 88, 12, 0.08);
+    }
+
+    .prob-digit {
+      font-family: var(--font-num);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      color: var(--text-sub);
+    }
+
+    .prob-row.winner .prob-digit { color: var(--orange); }
+
+    .prob-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #edf2f8;
+      overflow: hidden;
+    }
+
+    .prob-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #93c5fd, #3b82f6);
+      transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .prob-row.winner .prob-fill {
+      background: linear-gradient(90deg, #fb923c, #ea580c);
+    }
+
+    .prob-pct {
+      font-family: var(--font-num);
+      font-size: 11px;
+      font-weight: 600;
+      text-align: right;
+      color: var(--text-sub);
+    }
+
+    .prob-row.winner .prob-pct {
+      color: var(--orange);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ===== Top Slim Bar ===== -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">L5</div>
+        <div>
+          <h1>手写数字识别实验室</h1>
+          <p>高清手写画板 → 3D 卷积特征透视 → 直线全连接网络 → 右侧实时识别结果</p>
+        </div>
+      </div>
+      <div class="status-pill">
+        <span class="status-dot" id="engineDot"></span>
+        <span id="engineText">连接模型中...</span>
+      </div>
+    </header>
+
+    <!-- ===== Single-Row 3-Column Workspace (NO Scrolling!) ===== -->
+    <main class="workspace-row">
+      <!-- 1. Left: 28x28 Drawing Pad -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">28×28 手写画板</div>
+          <span class="card-hint">高清采样</span>
+        </div>
+
+        <div class="pad-shell">
+          <canvas id="drawCanvas" width="280" height="280"></canvas>
+          <div class="pad-placeholder" id="padHint">
+            按住鼠标左键<br/>写一个 0 ~ 9 的数字
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button class="btn btn-primary" id="predictBtn">立即识别</button>
+          <button class="btn" id="clearBtn">清空</button>
+        </div>
+
+        <div class="toggles-panel">
+          <div class="toggle-row">
+            <label><input type="checkbox" id="autoCenterChk" checked /> 智能居中</label>
+            <label><input type="checkbox" id="showGridChk" checked /> 像素网格</label>
+          </div>
+          <div class="toggle-row">
+            <span>画笔粗细</span>
+            <input type="range" id="brushSlider" min="14" max="32" step="1" value="22" />
+          </div>
+        </div>
+
+        <div class="samples-label">试试真实手写样例</div>
+        <div class="samples-grid" id="samplesGrid"></div>
+      </section>
+
+      <!-- 2. Center: 3D Conv Layers + Full Straight-Line FC Mesh -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">神经网络结构可视化</div>
+          <span class="card-hint">悬停任意 3D 切片可放大观察</span>
+        </div>
+
+        <div class="network-stage">
+          <div class="network-canvas-wrap" id="networkWrap">
+            <canvas id="linesCanvas"></canvas>
+
+            <div class="stage-col">
+              <div class="layer-pill conv">第一卷积层</div>
+              <div class="col-body"><div class="stack-3d" id="stack-conv1"></div></div>
+              <div class="layer-note">提取笔画</div>
+            </div>
+
+            <div class="stage-col">
+              <div class="layer-pill pool">池化层</div>
+              <div class="col-body"><div class="stack-3d" id="stack-pool1"></div></div>
+              <div class="layer-note">空间浓缩</div>
+            </div>
+
+            <div class="stage-col">
+              <div class="layer-pill conv">第二卷积层</div>
+              <div class="col-body"><div class="stack-3d" id="stack-conv2"></div></div>
+              <div class="layer-note">组合轮廓</div>
+            </div>
+
+            <div class="stage-col">
+              <div class="layer-pill pool">池化层</div>
+              <div class="col-body"><div class="stack-3d" id="stack-pool2"></div></div>
+              <div class="layer-note">提炼特征</div>
+            </div>
+
+            <div class="stage-col">
+              <div class="layer-pill fc">全连接 Ⅰ</div>
+              <div class="col-body"><div class="fc-nodes-col" id="fc1Nodes"></div></div>
+              <div class="layer-note">全连接融合</div>
+            </div>
+
+            <div class="stage-col">
+              <div class="layer-pill fc">全连接 Ⅱ</div>
+              <div class="col-body"><div class="fc-nodes-col mid" id="fc2Nodes"></div></div>
+              <div class="layer-note">语义判别</div>
+            </div>
+
+            <div class="stage-col">
+              <div class="layer-pill fc">输出层</div>
+              <div class="col-body"><div class="fc-nodes-col out" id="fc3Nodes"></div></div>
+              <div class="layer-note">十类输出</div>
+            </div>
+          </div>
+
+          <div class="hover-popover" id="hoverPopover">
+            <canvas id="zoomCanvas" width="28" height="28"></canvas>
+            <div class="hover-popover-text">
+              <strong id="popTitle">第一卷积层 · 特征视角 1</strong>
+              <span id="popDesc">捕捉手写笔画的基础边缘与方向</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Right: Compact Recognition Verdict + 0~9 Probabilities (Same Row!) -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">识别结果</div>
+          <span class="card-hint">十类概率</span>
+        </div>
+
+        <div class="verdict-compact">
+          <div class="verdict-kicker">预测结论</div>
+          <div class="verdict-digit" id="verdictDigit">?</div>
+          <div class="verdict-sentence" id="verdictSentence">请在左侧写一个数字</div>
+          <div class="verdict-conf" id="verdictConf">等待输入</div>
+        </div>
+
+        <div class="prob-list" id="probList"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 高清 280x280 画布 -> 直接平滑缩放到 20x20 质心居中进 28x28
+    // =========================================================================
+    const drawCanvas = document.getElementById('drawCanvas');
+    const drawCtx = drawCanvas.getContext('2d');
+    const padHint = document.getElementById('padHint');
+
+    const inkCanvas = document.createElement('canvas');
+    inkCanvas.width = 280;
+    inkCanvas.height = 280;
+    const inkCtx = inkCanvas.getContext('2d');
+
+    const tmpCanvas = document.createElement('canvas');
+    const tmpCtx = tmpCanvas.getContext('2d');
+
+    const grid28 = new Float32Array(28 * 28);
+    let isDrawing = false;
+    let lastPt = null;
+    let hasInkDrawn = false;
+    let isSampleLoaded = false;
+    let usePytorchBackend = false;
+    let jsWeights = null;
+    let lastResult = null;
+    let pendingTimer = null;
+
+    const POP_DESC = {
+      conv1: ['第一卷积层', '捕捉手写笔画的基础边缘与方向'],
+      pool1: ['第一池化层', '浓缩局部显著响应，抗轻微抖动'],
+      conv2: ['第二卷积层', '将笔画组合成圆弧、拐角等轮廓'],
+      pool2: ['第二池化层', '提炼核心空间特征，准备全连接'],
+    };
+
+    // =========================================================================
+    // 2. 构建 3D 切片栈、全连接圆形节点与右侧 0~9 紧凑概率条
+    // =========================================================================
+    function build3DStack(containerId, layerKey, count, resSize, displayPx, dx, dy, isPool) {
+      const container = document.getElementById(containerId);
+      container.style.width = `${displayPx + (count - 1) * Math.abs(dx)}px`;
+      container.style.height = `${displayPx + (count - 1) * Math.abs(dy)}px`;
+
+      const slices = [];
+      for (let i = 0; i < count; i++) {
+        const wrap = document.createElement('div');
+        wrap.className = 'slice-3d' + (isPool ? ' pool-slice' : '');
+        wrap.style.width = `${displayPx}px`;
+        wrap.style.height = `${displayPx}px`;
+        wrap.style.left = `${i * dx}px`;
+        wrap.style.top = `${i * dy}px`;
+        wrap.style.zIndex = String(i + 1);
+
+        const c = document.createElement('canvas');
+        c.width = resSize;
+        c.height = resSize;
+        wrap.appendChild(c);
+
+        wrap.addEventListener('mouseenter', () => showHoverZoom(layerKey, i));
+        wrap.addEventListener('mouseleave', hideHoverZoom);
+
+        container.appendChild(wrap);
+        slices.push({ wrap, canvas: c });
+      }
+      return slices;
+    }
+
+    // 精调紧凑比例，确保 1280px+ 笔记本屏幕也能 3 栏同排零溢出
+    const conv1Slices = build3DStack('stack-conv1', 'conv1', 6, 28, 58, 5.8, 7.6, false);
+    const pool1Slices = build3DStack('stack-pool1', 'pool1', 6, 14, 42, 5.0, 6.6, true);
+    const conv2Slices = build3DStack('stack-conv2', 'conv2', 16, 10, 32, 2.5, 4.8, false);
+    const pool2Slices = build3DStack('stack-pool2', 'pool2', 16, 5, 24, 2.1, 4.2, true);
+
+    function buildNodeColumn(containerId, count, isOutput) {
+      const box = document.getElementById(containerId);
+      const nodes = [];
+      for (let i = 0; i < count; i++) {
+        const node = document.createElement('div');
+        node.className = 'neuron-node' + (isOutput ? ' out-node' : '');
+        if (isOutput) node.textContent = String(i);
+        box.appendChild(node);
+        nodes.push(node);
+      }
+      return nodes;
+    }
+
+    const fc1Nodes = buildNodeColumn('fc1Nodes', 14, false);
+    const fc2Nodes = buildNodeColumn('fc2Nodes', 10, false);
+    const fc3Nodes = buildNodeColumn('fc3Nodes', 10, true);
+
+    const probListEl = document.getElementById('probList');
+    const probRows = [];
+    for (let d = 0; d < 10; d++) {
+      const row = document.createElement('div');
+      row.className = 'prob-row';
+      row.innerHTML = `
+        <div class="prob-digit">${d}</div>
+        <div class="prob-track"><div class="prob-fill"></div></div>
+        <div class="prob-pct">0.0%</div>
+      `;
+      probListEl.appendChild(row);
+      probRows.push({
+        row,
+        fill: row.querySelector('.prob-fill'),
+        pct: row.querySelector('.prob-pct'),
+      });
+    }
+
+    const samplesGridEl = document.getElementById('samplesGrid');
+    for (let d = 0; d < 10; d++) {
+      const btn = document.createElement('button');
+      btn.className = 'sample-chip';
+      btn.textContent = String(d);
+      btn.addEventListener('click', () => loadMnistSample(d));
+      samplesGridEl.appendChild(btn);
+    }
+
+    // =========================================================================
+    // 3. 高清 280x280 笔画采样 -> 20x20 质心居中进 28x28
+    // =========================================================================
+    function extractHD28x28() {
+      const autoCenter = document.getElementById('autoCenterChk').checked;
+      const hd = inkCtx.getImageData(0, 0, 280, 280).data;
+
+      let xMin = 280, xMax = -1, yMin = 280, yMax = -1;
+      for (let y = 0; y < 280; y++) {
+        for (let x = 0; x < 280; x++) {
+          if (hd[(y * 280 + x) * 4] > 18) {
+            if (x < xMin) xMin = x; if (x > xMax) xMax = x;
+            if (y < yMin) yMin = y; if (y > yMax) yMax = y;
+          }
+        }
+      }
+
+      if (xMax < xMin) {
+        grid28.fill(0);
+        hasInkDrawn = false;
+        padHint.classList.remove('hidden');
+        return;
+      }
+
+      hasInkDrawn = true;
+      padHint.classList.add('hidden');
+
+      tmpCanvas.width = 28;
+      tmpCanvas.height = 28;
+      tmpCtx.fillStyle = '#000';
+      tmpCtx.fillRect(0, 0, 28, 28);
+      tmpCtx.imageSmoothingEnabled = true;
+      tmpCtx.imageSmoothingQuality = 'high';
+
+      if (!autoCenter) {
+        tmpCtx.drawImage(inkCanvas, 0, 0, 280, 280, 0, 0, 28, 28);
+        const d28 = tmpCtx.getImageData(0, 0, 28, 28).data;
+        for (let i = 0; i < 784; i++) grid28[i] = d28[i * 4] / 255.0;
+        return;
+      }
+
+      const pad = 6;
+      const sx = Math.max(0, xMin - pad);
+      const sy = Math.max(0, yMin - pad);
+      const sw = Math.min(280 - sx, xMax - xMin + 1 + pad * 2);
+      const sh = Math.min(280 - sy, yMax - yMin + 1 + pad * 2);
+
+      const scale = 20.0 / Math.max(sw, sh);
+      const dw = Math.max(2, Math.min(20, Math.round(sw * scale)));
+      const dh = Math.max(2, Math.min(20, Math.round(sh * scale)));
+      const dx = (28 - dw) / 2;
+      const dy = (28 - dh) / 2;
+
+      tmpCtx.drawImage(inkCanvas, sx, sy, sw, sh, dx, dy, dw, dh);
+      const d28 = tmpCtx.getImageData(0, 0, 28, 28).data;
+      const raw = new Float32Array(784);
+      let mass = 0, cy = 0, cx = 0;
+      for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+        const v = d28[(y * 28 + x) * 4] / 255.0;
+        raw[y * 28 + x] = v;
+        mass += v; cy += y * v; cx += x * v;
+      }
+
+      if (mass <= 1e-6) { grid28.set(raw); return; }
+      const shiftY = Math.round(13.5 - cy / mass);
+      const shiftX = Math.round(13.5 - cx / mass);
+      grid28.fill(0);
+      for (let y = 0; y < 28; y++) {
+        const ny = y + shiftY; if (ny < 0 || ny >= 28) continue;
+        for (let x = 0; x < 28; x++) {
+          const nx = x + shiftX; if (nx < 0 || nx >= 28) continue;
+          grid28[ny * 28 + nx] = raw[y * 28 + x];
+        }
+      }
+    }
+
+    function renderDrawCanvas() {
+      const showGrid = document.getElementById('showGridChk').checked;
+      drawCtx.fillStyle = '#0f172a';
+      drawCtx.fillRect(0, 0, 280, 280);
+      drawCtx.drawImage(inkCanvas, 0, 0, 280, 280);
+
+      if (showGrid) {
+        const cell = 10;
+        drawCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        drawCtx.lineWidth = 0.7;
+        drawCtx.beginPath();
+        for (let i = 1; i < 28; i++) {
+          const p = i * cell + 0.5;
+          drawCtx.moveTo(p, 0); drawCtx.lineTo(p, 280);
+          drawCtx.moveTo(0, p); drawCtx.lineTo(280, p);
+        }
+        drawCtx.stroke();
+      }
+    }
+
+    function getInkPos(e) {
+      const rect = drawCanvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * 280,
+        y: ((e.clientY - rect.top) / rect.height) * 280,
+      };
+    }
+
+    function drawSmoothStroke(p0, p1) {
+      const size = parseFloat(document.getElementById('brushSlider').value);
+      inkCtx.save();
+      inkCtx.strokeStyle = '#ffffff';
+      inkCtx.lineWidth = size;
+      inkCtx.lineCap = 'round';
+      inkCtx.lineJoin = 'round';
+      inkCtx.shadowColor = 'rgba(255, 255, 255, 0.65)';
+      inkCtx.shadowBlur = 4;
+      inkCtx.beginPath();
+      inkCtx.moveTo(p0.x, p0.y);
+      inkCtx.lineTo(p1.x, p1.y);
+      inkCtx.stroke();
+      inkCtx.restore();
+    }
+
+    drawCanvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      drawCanvas.setPointerCapture(e.pointerId);
+      if (isSampleLoaded) {
+        inkCtx.clearRect(0, 0, 280, 280);
+        isSampleLoaded = false;
+      }
+      isDrawing = true;
+      lastPt = getInkPos(e);
+      drawSmoothStroke(lastPt, { x: lastPt.x + 0.1, y: lastPt.y + 0.1 });
+      extractHD28x28();
+      renderDrawCanvas();
+      schedulePredict(false);
+    });
+
+    drawCanvas.addEventListener('pointermove', (e) => {
+      if (!isDrawing) return;
+      const pt = getInkPos(e);
+      drawSmoothStroke(lastPt, pt);
+      lastPt = pt;
+      extractHD28x28();
+      renderDrawCanvas();
+      schedulePredict(false);
+    });
+
+    function finishStroke() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      lastPt = null;
+      extractHD28x28();
+      schedulePredict(true);
+    }
+
+    drawCanvas.addEventListener('pointerup', finishStroke);
+    drawCanvas.addEventListener('pointercancel', finishStroke);
+
+    document.getElementById('showGridChk').addEventListener('change', renderDrawCanvas);
+    document.getElementById('autoCenterChk').addEventListener('change', () => {
+      if (!isSampleLoaded) extractHD28x28();
+      schedulePredict(true);
+    });
+    document.getElementById('predictBtn').addEventListener('click', () => {
+      if (!isSampleLoaded) extractHD28x28();
+      schedulePredict(true);
+    });
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      inkCtx.clearRect(0, 0, 280, 280);
+      grid28.fill(0);
+      hasInkDrawn = false;
+      isSampleLoaded = false;
+      lastResult = null;
+      padHint.classList.remove('hidden');
+      renderDrawCanvas();
+      resetVisuals();
+    });
+
+    function loadMnistSample(digit) {
+      const bundle = window.MYLENET_BUNDLE;
+      if (!bundle || !bundle.samples || !bundle.samples[String(digit)]) return;
+      const arr = bundle.samples[String(digit)];
+      tmpCanvas.width = 28;
+      tmpCanvas.height = 28;
+      const img = tmpCtx.createImageData(28, 28);
+      for (let i = 0; i < 784; i++) {
+        grid28[i] = arr[i];
+        const v = Math.round(arr[i] * 255);
+        img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+      }
+      tmpCtx.putImageData(img, 0, 0);
+      inkCtx.clearRect(0, 0, 280, 280);
+      inkCtx.imageSmoothingEnabled = false;
+      inkCtx.drawImage(tmpCanvas, 0, 0, 280, 280);
+      hasInkDrawn = true;
+      isSampleLoaded = true;
+      padHint.classList.add('hidden');
+      renderDrawCanvas();
+      schedulePredict(true);
+    }
+
+    // =========================================================================
+    // 4. HiDPI 直线全连接网格 & 卷积感受野透视线
+    // =========================================================================
+    function bucketActivations(vec, count) {
+      if (!vec || !vec.length) return new Array(count).fill(0);
+      const out = new Array(count).fill(0);
+      const step = vec.length / count;
+      let maxV = 1e-6;
+      for (let i = 0; i < count; i++) {
+        const s = Math.floor(i * step);
+        const e = Math.min(vec.length, Math.max(s + 1, Math.floor((i + 1) * step)));
+        let m = 0;
+        for (let k = s; k < e; k++) if (vec[k] > m) m = vec[k];
+        out[i] = m;
+        if (m > maxV) maxV = m;
+      }
+      return out.map((v) => v / maxV);
+    }
+
+    function getNodeCenters(nodes, wrapRect) {
+      return nodes.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left - wrapRect.left + r.width / 2, y: r.top - wrapRect.top + r.height / 2 };
+      });
+    }
+
+    function getStackBox(slices, wrapRect) {
+      const front = slices[slices.length - 1].wrap.getBoundingClientRect();
+      const back = slices[0].wrap.getBoundingClientRect();
+      return {
+        right: front.right - wrapRect.left,
+        top: back.top - wrapRect.top,
+        bottom: front.bottom - wrapRect.top,
+        frontW: front.width,
+        frontH: front.height,
+        frontLeft: front.left - wrapRect.left,
+        frontTop: front.top - wrapRect.top,
+      };
+    }
+
+    function drawNetworkLines() {
+      const wrap = document.getElementById('networkWrap');
+      const canvas = document.getElementById('linesCanvas');
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      const convBoxes = [
+        getStackBox(conv1Slices, rect),
+        getStackBox(pool1Slices, rect),
+        getStackBox(conv2Slices, rect),
+        getStackBox(pool2Slices, rect),
+      ];
+
+      for (let i = 0; i < convBoxes.length - 1; i++) {
+        const a = convBoxes[i], b = convBoxes[i + 1];
+        const patchSize = Math.max(8, a.frontW * 0.28);
+        const px = a.frontLeft + a.frontW * 0.44;
+        const py = a.frontTop + a.frontH * 0.42;
+        const tx = b.frontLeft + b.frontW * 0.34;
+        const ty = b.frontTop + b.frontH * 0.48;
+
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(37, 99, 235, 0.06)' : 'rgba(13, 148, 136, 0.06)';
+        ctx.beginPath();
+        ctx.moveTo(px + patchSize, py);
+        ctx.lineTo(tx, ty - 2);
+        ctx.lineTo(tx, ty + 2);
+        ctx.lineTo(px + patchSize, py + patchSize);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(37, 99, 235, 0.4)' : 'rgba(13, 148, 136, 0.4)';
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.moveTo(px + patchSize, py); ctx.lineTo(tx, ty - 1.5);
+        ctx.moveTo(px + patchSize, py + patchSize); ctx.lineTo(tx, ty + 1.5);
+        ctx.stroke();
+
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(37, 99, 235, 0.65)' : 'rgba(13, 148, 136, 0.65)';
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(59, 130, 246, 0.16)' : 'rgba(20, 184, 166, 0.16)';
+        ctx.fillRect(px, py, patchSize, patchSize);
+        ctx.strokeRect(px, py, patchSize, patchSize);
+
+        ctx.fillStyle = i % 2 === 0 ? '#2563eb' : '#0d9488';
+        ctx.beginPath();
+        ctx.arc(tx, ty, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const p2Box = convBoxes[3];
+      const fc1Pts = getNodeCenters(fc1Nodes, rect);
+      const fc2Pts = getNodeCenters(fc2Nodes, rect);
+      const fc3Pts = getNodeCenters(fc3Nodes, rect);
+
+      const fc1Acts = lastResult ? bucketActivations(lastResult.fc1, fc1Pts.length) : new Array(fc1Pts.length).fill(0);
+      const fc2Acts = lastResult ? bucketActivations(lastResult.fc2, fc2Pts.length) : new Array(fc2Pts.length).fill(0);
+      const fc3Probs = lastResult ? lastResult.probs : new Array(10).fill(0);
+      const winner = lastResult ? lastResult.pred : -1;
+
+      const p2Anchors = [0.18, 0.42, 0.65, 0.86].map((r) => ({
+        x: p2Box.right - 2,
+        y: p2Box.top + (p2Box.bottom - p2Box.top) * r,
+      }));
+      p2Anchors.forEach((src) => {
+        fc1Pts.forEach((dst, j) => {
+          const s = fc1Acts[j];
+          ctx.beginPath();
+          ctx.moveTo(src.x, src.y);
+          ctx.lineTo(dst.x, dst.y);
+          ctx.strokeStyle = s > 0.25 ? `rgba(37, 99, 235, ${0.12 + s * 0.34})` : 'rgba(148, 163, 184, 0.18)';
+          ctx.lineWidth = s > 0.25 ? 0.8 + s * 0.8 : 0.7;
+          ctx.stroke();
+        });
+      });
+
+      // FC1 -> FC2 全连接直线
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      for (const a of fc1Pts) for (const b of fc2Pts) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.stroke();
+
+      if (lastResult) {
+        for (let i = 0; i < fc1Pts.length; i++) for (let j = 0; j < fc2Pts.length; j++) {
+          const s = fc1Acts[i] * fc2Acts[j];
+          if (s > 0.16) {
+            ctx.beginPath();
+            ctx.moveTo(fc1Pts[i].x, fc1Pts[i].y);
+            ctx.lineTo(fc2Pts[j].x, fc2Pts[j].y);
+            ctx.strokeStyle = `rgba(37, 99, 235, ${0.14 + s * 0.56})`;
+            ctx.lineWidth = 0.9 + s * 1.4;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // FC2 -> Output 全连接直线
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (const a of fc2Pts) for (const b of fc3Pts) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.stroke();
+
+      if (lastResult) {
+        for (let i = 0; i < fc2Pts.length; i++) for (let j = 0; j < fc3Pts.length; j++) {
+          const s = fc2Acts[i] * Math.pow(fc3Probs[j], 0.65);
+          if (s > 0.08) {
+            ctx.beginPath();
+            ctx.moveTo(fc2Pts[i].x, fc2Pts[i].y);
+            ctx.lineTo(fc3Pts[j].x, fc3Pts[j].y);
+            ctx.strokeStyle = j === winner
+              ? `rgba(234, 88, 12, ${0.24 + s * 0.68})`
+              : `rgba(59, 130, 246, ${0.12 + s * 0.45})`;
+            ctx.lineWidth = j === winner ? 1.1 + s * 1.8 : 0.9 + s;
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    window.addEventListener('resize', drawNetworkLines);
+
+    // =========================================================================
+    // 5. 自动适配任意通道数的离线 JS 推理
+    // =========================================================================
+    function decodeB64Float32(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Float32Array(bytes.buffer);
+    }
+
+    function initOfflineWeights() {
+      const bundle = window.MYLENET_BUNDLE;
+      if (!bundle || !bundle.weights) return;
+      jsWeights = {};
+      for (const [k, info] of Object.entries(bundle.weights)) {
+        jsWeights[k] = { shape: info.shape, data: decodeB64Float32(info.b64) };
+      }
+    }
+
+    function conv2dReluJS(input, inC, inH, inW, weight, bias, outC, kSize, pad) {
+      const outH = inH - kSize + 2 * pad + 1, outW = inW - kSize + 2 * pad + 1;
+      const out = new Float32Array(outC * outH * outW);
+      for (let oc = 0; oc < outC; oc++) {
+        const b = bias[oc];
+        for (let oy = 0; oy < outH; oy++) for (let ox = 0; ox < outW; ox++) {
+          let acc = b;
+          for (let ic = 0; ic < inC; ic++) {
+            const wBase = (oc * inC + ic) * kSize * kSize, inBase = ic * inH * inW;
+            for (let ky = 0; ky < kSize; ky++) {
+              const iy = oy + ky - pad; if (iy < 0 || iy >= inH) continue;
+              for (let kx = 0; kx < kSize; kx++) {
+                const ix = ox + kx - pad; if (ix < 0 || ix >= inW) continue;
+                acc += input[inBase + iy * inW + ix] * weight[wBase + ky * kSize + kx];
+              }
+            }
+          }
+          out[(oc * outH + oy) * outW + ox] = acc > 0 ? acc : 0;
+        }
+      }
+      return { data: out, C: outC, H: outH, W: outW };
+    }
+
+    function maxPool2x2JS(input, C, H, W) {
+      const outH = Math.floor(H / 2), outW = Math.floor(W / 2);
+      const out = new Float32Array(C * outH * outW);
+      for (let c = 0; c < C; c++) {
+        const base = c * H * W;
+        for (let oy = 0; oy < outH; oy++) for (let ox = 0; ox < outW; ox++) {
+          const y0 = oy * 2, x0 = ox * 2;
+          out[(c * outH + oy) * outW + ox] = Math.max(
+            input[base + y0 * W + x0], input[base + y0 * W + x0 + 1],
+            input[base + (y0 + 1) * W + x0], input[base + (y0 + 1) * W + x0 + 1]
+          );
+        }
+      }
+      return { data: out, C, H: outH, W: outW };
+    }
+
+    function linearJS(input, weight, bias, inF, outF, applyRelu) {
+      const out = new Float32Array(outF);
+      for (let o = 0; o < outF; o++) {
+        let acc = bias[o], wBase = o * inF;
+        for (let i = 0; i < inF; i++) acc += input[i] * weight[wBase + i];
+        out[o] = applyRelu ? (acc > 0 ? acc : 0) : acc;
+      }
+      return out;
+    }
+
+    function pickTopMapsJS(flat, C, H, W, maxCount) {
+      const area = H * W;
+      let idxs;
+      if (C <= maxCount) {
+        idxs = Array.from({ length: C }, (_, i) => i);
+      } else {
+        const scores = [];
+        for (let c = 0; c < C; c++) {
+          let sum = 0;
+          const base = c * area;
+          for (let i = 0; i < area; i++) sum += flat[base + i];
+          scores.push({ c, sum });
+        }
+        scores.sort((a, b) => b.sum - a.sum);
+        idxs = scores.slice(0, maxCount).map((s) => s.c).sort((a, b) => a - b);
+      }
+      return idxs.map((c) => {
+        const ch = [];
+        const base = c * area;
+        for (let y = 0; y < H; y++) {
+          const row = [];
+          for (let x = 0; x < W; x++) row.push(flat[base + y * W + x]);
+          ch.push(row);
+        }
+        return ch;
+      });
+    }
+
+    function runOfflineForward(pixels784) {
+      const c1Out = jsWeights['conv1.weight'].shape[0];
+      const c2Out = jsWeights['conv2.weight'].shape[0];
+      const fc1In = jsWeights['linear1.weight'].shape[1];
+      const fc1Out = jsWeights['linear1.weight'].shape[0];
+      const fc2Out = jsWeights['linear2.weight'].shape[0];
+
+      const c1 = conv2dReluJS(pixels784, 1, 28, 28, jsWeights['conv1.weight'].data, jsWeights['conv1.bias'].data, c1Out, 5, 2);
+      const p1 = maxPool2x2JS(c1.data, c1Out, 28, 28);
+      const c2 = conv2dReluJS(p1.data, c1Out, 14, 14, jsWeights['conv2.weight'].data, jsWeights['conv2.bias'].data, c2Out, 5, 0);
+      const p2 = maxPool2x2JS(c2.data, c2Out, 10, 10);
+      const f1 = linearJS(p2.data, jsWeights['linear1.weight'].data, jsWeights['linear1.bias'].data, fc1In, fc1Out, true);
+      const f2 = linearJS(f1, jsWeights['linear2.weight'].data, jsWeights['linear2.bias'].data, fc1Out, fc2Out, true);
+      const logits = linearJS(f2, jsWeights['linear3.weight'].data, jsWeights['linear3.bias'].data, fc2Out, 10, false);
+
+      let maxL = -Infinity;
+      for (let i = 0; i < 10; i++) if (logits[i] > maxL) maxL = logits[i];
+      let sumE = 0;
+      const probs = new Array(10);
+      for (let i = 0; i < 10; i++) { probs[i] = Math.exp(logits[i] - maxL); sumE += probs[i]; }
+      let pred = 0;
+      for (let i = 0; i < 10; i++) { probs[i] /= sumE; if (probs[i] > probs[pred]) pred = i; }
+
+      return {
+        pred,
+        confidence: +(probs[pred] * 100).toFixed(2),
+        probs,
+        logits: Array.from(logits),
+        conv1: pickTopMapsJS(c1.data, c1Out, 28, 28, 6),
+        pool1: pickTopMapsJS(p1.data, c1Out, 14, 14, 6),
+        conv2: pickTopMapsJS(c2.data, c2Out, 10, 10, 16),
+        pool2: pickTopMapsJS(p2.data, c2Out, 5, 5, 16),
+        fc1: Array.from(f1),
+        fc2: Array.from(f2),
+      };
+    }
+
+    // =========================================================================
+    // 6. 推理调度 & 视觉刷新
+    // =========================================================================
+    function schedulePredict(immediate) {
+      if (pendingTimer) clearTimeout(pendingTimer);
+      pendingTimer = setTimeout(runPredict, immediate ? 0 : 45);
+    }
+
+    async function runPredict() {
+      if (!hasInkDrawn) { lastResult = null; resetVisuals(); return; }
+      let res = null;
+      if (usePytorchBackend) {
+        try {
+          const resp = await fetch('/api/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pixels: Array.from(grid28), already_centered: true }),
+          });
+          if (resp.ok) res = await resp.json();
+        } catch (_) {
+          usePytorchBackend = false;
+          updateEngineBadge();
+        }
+      }
+      if (!res && jsWeights) res = runOfflineForward(grid28);
+      if (res) {
+        lastResult = res;
+        updateAllVisuals(res);
+      }
+    }
+
+    function academicHeat(t) {
+      t = Math.max(0, Math.min(1, t));
+      if (t < 0.04) return [242, 246, 253];
+      if (t < 0.62) {
+        const k = (t - 0.04) / 0.58;
+        return [Math.round(230 - k * 190), Math.round(240 - k * 136), Math.round(255 - k * 17)];
+      } else {
+        const k = (t - 0.62) / 0.38;
+        return [Math.round(40 + k * 204), Math.round(104 + k * 14), Math.round(238 - k * 214)];
+      }
+    }
+
+    function draw2DMatrix(canvas, mat, globalMax) {
+      const h = mat.length, w = mat[0].length;
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      const denom = globalMax > 1e-6 ? globalMax : 1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const [r, g, b] = academicHeat(mat[y][x] / denom);
+        const p = (y * w + x) * 4;
+        img.data[p] = r; img.data[p + 1] = g; img.data[p + 2] = b; img.data[p + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    function drawStackSlices(slices, maps3D) {
+      let maxVal = 1e-6;
+      for (const ch of maps3D) for (const row of ch) for (const v of row) if (v > maxVal) maxVal = v;
+      slices.forEach((s, idx) => { if (maps3D[idx]) draw2DMatrix(s.canvas, maps3D[idx], maxVal); });
+    }
+
+    function showHoverZoom(layer, idx) {
+      if (!lastResult || !lastResult[layer] || !lastResult[layer][idx]) return;
+      const chMat = lastResult[layer][idx];
+      let maxV = 1e-6;
+      for (const row of chMat) for (const v of row) if (v > maxV) maxV = v;
+      draw2DMatrix(document.getElementById('zoomCanvas'), chMat, maxV);
+      const [name, desc] = POP_DESC[layer];
+      document.getElementById('popTitle').textContent = `${name} · 特征视角 ${idx + 1}`;
+      document.getElementById('popDesc').textContent = desc;
+      document.getElementById('hoverPopover').classList.add('visible');
+    }
+
+    function hideHoverZoom() {
+      document.getElementById('hoverPopover').classList.remove('visible');
+    }
+
+    function paintHiddenNodes(nodes, acts) {
+      nodes.forEach((el, idx) => {
+        const a = acts[idx] || 0;
+        if (a < 0.05) {
+          el.style.background = '#ffffff';
+          el.style.borderColor = '#cbd5e1';
+          el.style.boxShadow = '0 2px 5px rgba(15,23,42,0.06)';
+        } else {
+          const [r, g, b] = academicHeat(0.2 + a * 0.8);
+          el.style.background = `rgb(${r},${g},${b})`;
+          el.style.borderColor = a > 0.65 ? '#ea580c' : '#2563eb';
+          el.style.boxShadow = `0 0 ${Math.round(4 + a * 9)}px rgba(${r},${g},${b},0.55)`;
+        }
+      });
+    }
+
+    function paintOutputNodes(nodes, probs, winner) {
+      nodes.forEach((el, d) => {
+        const isWin = d === winner;
+        el.classList.toggle('winner-node', isWin);
+        if (!isWin) {
+          const p = probs[d] || 0;
+          el.style.background = p > 0.05 ? `rgba(59, 130, 246, ${0.12 + p * 0.6})` : '#ffffff';
+          el.style.borderColor = p > 0.05 ? '#3b82f6' : '#cbd5e1';
+          el.style.color = p > 0.3 ? '#fff' : '#64748b';
+        } else {
+          el.style.background = ''; el.style.borderColor = ''; el.style.color = '';
+        }
+      });
+    }
+
+    function updateAllVisuals(res) {
+      drawStackSlices(conv1Slices, res.conv1);
+      drawStackSlices(pool1Slices, res.pool1);
+      drawStackSlices(conv2Slices, res.conv2);
+      drawStackSlices(pool2Slices, res.pool2);
+
+      paintHiddenNodes(fc1Nodes, bucketActivations(res.fc1, fc1Nodes.length));
+      paintHiddenNodes(fc2Nodes, bucketActivations(res.fc2, fc2Nodes.length));
+      paintOutputNodes(fc3Nodes, res.probs, res.pred);
+      drawNetworkLines();
+
+      res.probs.forEach((p, d) => {
+        probRows[d].row.classList.toggle('winner', d === res.pred);
+        probRows[d].fill.style.width = `${Math.max(0.8, p * 100)}%`;
+        probRows[d].pct.textContent = `${(p * 100).toFixed(1)}%`;
+      });
+
+      document.getElementById('verdictDigit').textContent = String(res.pred);
+      document.getElementById('verdictSentence').innerHTML = `最大概率的数字是 <strong>${res.pred}</strong>`;
+      document.getElementById('verdictConf').textContent = `置信度 ${res.confidence.toFixed(1)}%`;
+    }
+
+    function resetVisuals() {
+      document.getElementById('verdictDigit').textContent = '?';
+      document.getElementById('verdictSentence').textContent = '请在左侧写一个数字';
+      document.getElementById('verdictConf').textContent = '等待输入';
+
+      probRows.forEach((item) => {
+        item.row.classList.remove('winner');
+        item.fill.style.width = '0%';
+        item.pct.textContent = '0.0%';
+      });
+
+      [...conv1Slices, ...pool1Slices, ...conv2Slices, ...pool2Slices].forEach((s) => {
+        const ctx = s.canvas.getContext('2d');
+        ctx.fillStyle = '#f1f6fe';
+        ctx.fillRect(0, 0, s.canvas.width, s.canvas.height);
+      });
+
+      paintHiddenNodes(fc1Nodes, new Array(fc1Nodes.length).fill(0));
+      paintHiddenNodes(fc2Nodes, new Array(fc2Nodes.length).fill(0));
+      paintOutputNodes(fc3Nodes, new Array(10).fill(0), -1);
+      drawNetworkLines();
+    }
+
+    function updateEngineBadge() {
+      const dot = document.getElementById('engineDot');
+      const txt = document.getElementById('engineText');
+      if (usePytorchBackend) {
+        dot.classList.remove('offline');
+        txt.textContent = 'MyLeNet 实时服务已连接';
+      } else {
+        dot.classList.add('offline');
+        txt.textContent = '本地离线模式就绪';
+      }
+    }
+
+    async function bootstrap() {
+      initOfflineWeights();
+      renderDrawCanvas();
+      resetVisuals();
+      requestAnimationFrame(drawNetworkLines);
+
+      if (location.protocol.startsWith('http')) {
+        try {
+          const r = await fetch('/api/health');
+          if (r.ok) usePytorchBackend = true;
+        } catch (_) {
+          usePytorchBackend = false;
+        }
+      }
+      updateEngineBadge();
+      if (window.MYLENET_BUNDLE && window.MYLENET_BUNDLE.samples && window.MYLENET_BUNDLE.samples['7']) {
+        loadMnistSample(7);
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
