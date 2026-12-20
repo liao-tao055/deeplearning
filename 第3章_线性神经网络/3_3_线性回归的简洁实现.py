@@ -33,8 +33,6 @@ if __name__ == '__main__':  # 只有直接运行本文件时才执行下面代�
     net[0].bias.data.fill_(0)  # 取出第0层的偏置，全部原地填充初始化为 0
 
     # 3.3.5 定义损失函数
-    loss = nn.MSELoss()  # 直接使用 PyTorch 内置的均方误差损失函数（默认就已经对批量求了平均）
-
     # 3.3.6 定义优化算法
     trainer = torch.optim.SGD(net.parameters(), lr=0.03)  # 创建官方的 SGD 优化器，把模型所有参数交给它管理，学习率设为 0.03
 
